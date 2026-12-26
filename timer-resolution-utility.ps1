@@ -24,7 +24,7 @@
 
 .EXTERNALSCRIPTDEPENDENCIES
 
-.RELEASENOTES https://github.com/vadyaravadim/timer-resolution-utility/blob/main/CHANGELOG.md
+.RELEASENOTES https://github.com/vadyaravadim/timer-resolution-utility/releases
 
 .PRIVATEDATA
 
