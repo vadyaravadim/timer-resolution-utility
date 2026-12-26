@@ -231,7 +231,7 @@ Describe 'the grid check on Windows Server Core' {
         Mock Start-Sleep { }
         Mock Write-Host { }
         & $copy
-        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like 'Out-GridView is not available*(not Server Core)*' } -Because 'the README and CHANGELOG say the run names the unsupported edition'
+        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like 'Out-GridView is not available*(not Server Core)*' } -Because 'the README says the run names the unsupported edition'
         Should -Invoke Out-GridView -Times 0 -Exactly -Because 'Server Core cannot open the grid window'
     }
 }
@@ -257,7 +257,7 @@ Describe 'PSScriptInfo metadata for the PowerShell Gallery' {
         $tags | Should -Contain 'PSEdition_Core'
     }
 
-    It 'PSScriptInfo release notes are the CHANGELOG of .PROJECTURI' {
-        & $infoValue 'RELEASENOTES' | Should -BeExactly ((& $infoValue 'PROJECTURI') + '/blob/main/CHANGELOG.md')
+    It 'PSScriptInfo release notes are the releases page of .PROJECTURI' {
+        & $infoValue 'RELEASENOTES' | Should -BeExactly ((& $infoValue 'PROJECTURI') + '/releases')
     }
 }
