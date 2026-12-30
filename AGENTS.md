@@ -105,14 +105,15 @@ preview leg is not required: it only warns.
   the pipeline runs that file on the real `windows-2022`, `windows-2025` and `windows-11-arm` images, under Windows
   PowerShell 5.1 and the runner's `pwsh`, with the script started by the same PowerShell. The file copies the script
   into the folder the pipeline hands over, so the undo and backup files land there, and replaces `Out-GridView` with a
-  fixed row selection in a wrapper it writes next to it. It runs `-Status`, `-Measure`, an apply of every grid row, a
-  second apply of every row over the tweaked system (only the holder may report `[OK ]` and its undo file may hold
-  nothing else), a repeat without the holder, a reinstall of the holder, `-Status` again, two `-Undo` runs, `-Undo` with nothing left,
-  `-Reset` on the untouched system and a `-Reset` / `-Undo` cycle, and fails on a non-zero exit code, an `ERROR:` line,
+  fixed row selection in a wrapper it writes next to it. It first sets `useplatformclock` in the BCD store itself, so the
+  grid offers the row that removes it. It runs `-Status`, `-Measure`, an apply of every grid row, a second apply of every
+  row over the tweaked system (only the holder may report `[OK ]` and its undo file may hold nothing else), a repeat without
+  the holder, a reinstall of the holder, `-Status` again, three `-Undo` runs, `-Undo` with nothing left, `-Reset` on the
+  untouched system and a `-Reset` / `-Undo` cycle, and fails on a non-zero exit code, an `ERROR:` line,
   a wrong undo file count, a missing BCD backup, a BCD store (`bcdedit /enum all`) or `GlobalTimerResolutionRequests`
   value that differs from the one before the run, or a holder task that is not registered, not running, or runs as
   more or fewer than one `powershell.exe -Hold` process. It never proves a tweak's effect after a reboot, a localized
-  `bcdedit`, or the `remove-platform-clock` row (no hosted image exposes an HPET device). What an image ships with is
+  `bcdedit`, or the effect of removing `useplatformclock` after a reboot. What an image ships with is
   not fixed: on 2026-12-30 `windows-2022` and `windows-2025` started with `GlobalTimerResolutionRequests = 1`
   (run `52787055544`), so the leg compares against the state before each run and does not require a clean image. It
   is `continue-on-error`, in no ruleset and not in the release's `needs:`.
