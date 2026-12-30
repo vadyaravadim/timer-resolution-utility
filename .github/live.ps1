@@ -125,6 +125,10 @@ Say ((Bcd @('/enum', 'all')).Text)
 Say "Holder task before: $(if (Get-HolderTask) { 'installed' } else { 'not installed' }); $GlobalValue before: $(if ($null -ne (Get-Global)) { Get-Global } else { 'absent' })"
 if ($CheckOnly) { exit 0 }
 
+$bcdPristine = @(Get-BcdLines)
+$label = 'the check forces the HPET clock so the grid offers the row that removes it'
+$forced = Bcd @('/set', 'useplatformclock', 'yes')
+if ($forced.Code) { Add-Problem "bcdedit /set useplatformclock yes failed: $($forced.Text)" }
 $bcd0 = @(Get-BcdLines)
 $global0 = Get-Global
 
@@ -157,6 +161,7 @@ Say @(Compare-Set $bcd0 @(Get-BcdLines))
 if ($rowIds -contains 'dynamic-tick') { Test-BcdValue 'disabledynamictick' 'Yes' }
 if ($rowIds -contains 'platform-tick') { Test-BcdValue 'useplatformtick' 'Yes' }
 if ($rowIds -contains 'remove-platform-clock') { Test-BcdValue 'useplatformclock' '' }
+else { Add-Problem 'the grid offered no row that removes useplatformclock although the value is set' }
 if ($rowIds -contains 'global-reg') {
     if ((Get-Global) -ne 1) { Add-Problem "$GlobalValue reads '$(Get-Global)' after the run" }
 } else { Add-Note 'the grid had no Windows 11 row (build below 22000)' }
@@ -208,6 +213,7 @@ if ($rowIds -contains 'dynamic-tick') { Test-Output $out 'Dynamic tick\s+: DISAB
 if ($rowIds -contains 'platform-tick') { Test-Output $out 'Platform tick\s+: FORCED' 'that the platform tick is forced' }
 if ($rowIds -contains 'global-reg') { Test-Output $out 'Global timer res\s+: system-wide' 'that the requests are system-wide' }
 Test-Output $out 'Holder task\s+: installed' 'that the holder task is installed'
+Test-Output $out 'Forced HPET clock\s+: not forced' 'that the forced HPET clock is gone'
 Test-UndoCount 3
 
 $label = '-Undo of the newest file, which holds the holder as it was before the reinstall'
@@ -230,6 +236,7 @@ $out = @(Invoke-Script @('-Undo'))
 if ($rowIds -contains 'dynamic-tick') { Test-Output $out '\[bcd \] disabledynamictick' 'the disabledynamictick restore' }
 if ($rowIds -contains 'global-reg' -and $global0 -ne 1) { Test-Output $out "\[reg \] $GlobalValue" 'the registry restore' }
 if ($rowIds -contains 'holder-task') { Test-Output $out '\[task\] timer-resolution-utility-holder removed' 'that the task was removed' }
+Test-Output $out '\[bcd \] useplatformclock -> yes' 'that the undo brought the forced HPET clock back'
 Test-UndoCount 0
 if (Get-HolderTask) { Add-Problem 'the holder task is still registered after the last -Undo' }
 Test-Holders 0 60 'the last undo'
@@ -243,19 +250,22 @@ Test-BcdSame $bcd0 '-Undo with nothing to undo'
 
 $label = '-Reset on the untouched system'
 $out = @(Invoke-Script @('-Reset') 'none' 'y')
+Test-Output $out '\[bcd \] useplatformclock -> removed' 'that the reset removed the forced HPET clock'
 if ($null -eq $global0) {
-    Test-Output $out 'Nothing to reset' 'that there is nothing to reset'
-    Test-UndoCount 0
+    if (@($out | Where-Object { $_ -match '\[reg \]' }).Count) { Add-Problem '-Reset touched the registry although the value was absent' }
 } else {
-    Add-Note "$GlobalValue was $global0 before this check ran, so -Reset has something to clear"
+    Add-Note "$GlobalValue was $global0 before this check ran, so -Reset clears it as well"
     Test-Output $out "\[reg \] $GlobalValue -> removed" 'that the reset removed the value the image ships with'
-    Test-UndoCount 1
     if ($null -ne (Get-Global)) { Add-Problem "$GlobalValue still reads '$(Get-Global)' after the reset" }
-    $out = @(Invoke-Script @('-Undo'))
-    Test-Output $out "\[reg \] $GlobalValue -> $global0" 'that the undo brought the shipped value back'
-    Test-UndoCount 0
-    if ((Get-Global) -ne $global0) { Add-Problem "$GlobalValue reads '$(Get-Global)' after the undo, was '$global0'" }
 }
+Test-UndoCount 1
+Test-BcdValue 'useplatformclock' ''
+$out = @(Invoke-Script @('-Undo'))
+Test-Output $out '\[bcd \] useplatformclock -> yes' 'that the undo brought the forced HPET clock back'
+if ($null -ne $global0) { Test-Output $out "\[reg \] $GlobalValue -> $global0" 'that the undo brought the shipped value back' }
+Test-UndoCount 0
+if ($null -ne $global0 -and (Get-Global) -ne $global0) { Add-Problem "$GlobalValue reads '$(Get-Global)' after the undo, was '$global0'" }
+Test-BcdSame $bcd0 'the reset on the untouched system'
 
 $label = '-Reset over one tweak, then -Undo of the reset'
 $out = @(Invoke-Script @() 'dynamic-tick')
@@ -264,17 +274,24 @@ Test-UndoCount 1
 Test-BcdValue 'disabledynamictick' 'Yes'
 $out = @(Invoke-Script @('-Reset') 'none' 'y')
 Test-Output $out '\[bcd \] disabledynamictick -> removed' 'that the reset removed the value'
+Test-Output $out '\[bcd \] useplatformclock -> removed' 'that the reset removed the forced HPET clock too'
 Test-Output $out 'Undo file saved' 'that the reset saved a snapshot first'
 Test-UndoCount 2
 Test-BcdValue 'disabledynamictick' ''
 $out = @(Invoke-Script @('-Undo'))
 Test-Output $out '\[bcd \] disabledynamictick -> yes' 'that the undo brought the tweak back'
+Test-Output $out '\[bcd \] useplatformclock -> yes' 'that the undo brought the forced HPET clock back'
 Test-UndoCount 1
 Test-BcdValue 'disabledynamictick' 'Yes'
 $out = @(Invoke-Script @('-Undo'))
 Test-Output $out '\[bcd \] disabledynamictick -> removed' 'that the undo of the original file removed the value'
 Test-UndoCount 0
 Test-BcdSame $bcd0 'the reset cycle'
+
+$label = 'the check puts the BCD store back as it found it'
+$cleared = Bcd @('/deletevalue', 'useplatformclock')
+if ($cleared.Code) { Add-Problem "bcdedit /deletevalue useplatformclock failed: $($cleared.Text)" }
+Test-BcdSame $bcdPristine 'the whole check'
 
 Say (@('', "Notes: $($notes.Count)") + $notes + "Problems: $($problems.Count)" + $problems)
 exit [int]($problems.Count -gt 0)
