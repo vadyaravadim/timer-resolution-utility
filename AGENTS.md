@@ -105,7 +105,8 @@ preview leg is not required: it only warns.
   the pipeline runs that file on the real `windows-2022`, `windows-2025` and `windows-11-arm` images, under Windows
   PowerShell 5.1 and the runner's `pwsh`, with the script started by the same PowerShell. The file copies the script
   into the folder the pipeline hands over, so the undo and backup files land there, and replaces `Out-GridView` with a
-  fixed row selection in a wrapper it writes next to it. It first sets `useplatformclock` in the BCD store itself, so the
+  fixed row selection in a wrapper it writes next to it, so the grid window itself - its columns, a partial selection, its
+  Cancel button - is the one part of a run that is never checked here. It first sets `useplatformclock` in the BCD store itself, so the
   grid offers the row that removes it. It runs `-Status`, `-Measure`, an apply of every grid row, a second apply of every
   row over the tweaked system (only the holder may report `[OK ]` and its undo file may hold nothing else), a repeat without
   the holder, a reinstall of the holder, `-Status` again, three `-Undo` runs, `-Undo` with nothing left, `-Reset` on the
@@ -115,8 +116,11 @@ preview leg is not required: it only warns.
   more or fewer than one `powershell.exe -Hold` process. It never proves a tweak's effect after a reboot, a localized
   `bcdedit`, or the effect of removing `useplatformclock` after a reboot. What an image ships with is
   not fixed: on 2026-12-30 `windows-2022` and `windows-2025` started with `GlobalTimerResolutionRequests = 1`
-  (run `52787055544`), so the leg compares against the state before each run and does not require a clean image. It
-  is `continue-on-error`, in no ruleset and not in the release's `needs:`.
+  (run `52787055544`), so the leg compares against the state before each run and does not require a clean image. By the
+  end it has undone every change, removed the holder task and removed the `useplatformclock` value it set, and it fails when the
+  BCD store then differs from the one it found; the runner image is discarded after the job anyway. One leg takes about three
+  minutes, most of it waiting for holder processes to start and to follow a stopped task within their 30 s tick. It is
+  `continue-on-error`, in no ruleset and not in the release's `needs:`.
 
 ## Release - the tag is the version
 

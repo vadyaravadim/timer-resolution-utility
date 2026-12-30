@@ -125,6 +125,7 @@ Say ((Bcd @('/enum', 'all')).Text)
 Say "Holder task before: $(if (Get-HolderTask) { 'installed' } else { 'not installed' }); $GlobalValue before: $(if ($null -ne (Get-Global)) { Get-Global } else { 'absent' })"
 if ($CheckOnly) { exit 0 }
 
+$bcdPristine = @(Get-BcdLines)
 $label = 'the check forces the HPET clock so the grid offers the row that removes it'
 $forced = Bcd @('/set', 'useplatformclock', 'yes')
 if ($forced.Code) { Add-Problem "bcdedit /set useplatformclock yes failed: $($forced.Text)" }
@@ -286,6 +287,11 @@ $out = @(Invoke-Script @('-Undo'))
 Test-Output $out '\[bcd \] disabledynamictick -> removed' 'that the undo of the original file removed the value'
 Test-UndoCount 0
 Test-BcdSame $bcd0 'the reset cycle'
+
+$label = 'the check puts the BCD store back as it found it'
+$cleared = Bcd @('/deletevalue', 'useplatformclock')
+if ($cleared.Code) { Add-Problem "bcdedit /deletevalue useplatformclock failed: $($cleared.Text)" }
+Test-BcdSame $bcdPristine 'the whole check'
 
 Say (@('', "Notes: $($notes.Count)") + $notes + "Problems: $($problems.Count)" + $problems)
 exit [int]($problems.Count -gt 0)
