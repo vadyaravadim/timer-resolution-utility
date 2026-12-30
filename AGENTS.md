@@ -117,7 +117,7 @@ preview leg is not required: it only warns.
   `bcdedit`, or the effect of removing `useplatformclock` after a reboot. What an image ships with is
   not fixed: on 2026-12-30 `windows-2022` and `windows-2025` started with `GlobalTimerResolutionRequests = 1`
   (run `52787055544`), so the leg compares against the state before each run and does not require a clean image. By the
-  end it has undone every change, removed the holder task and removed the `useplatformclock` value it set, and it fails when the
+  end it has undone every change, removed the holder task and put `useplatformclock` back to what it found (absent on the hosted images), and it fails when the
   BCD store then differs from the one it found; the runner image is discarded after the job anyway. One leg takes about three
   minutes, most of it waiting for holder processes to start and to follow a stopped task within their 30 s tick. It is
   `continue-on-error`, in no ruleset and not in the release's `needs:`.
