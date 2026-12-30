@@ -126,6 +126,8 @@ Say "Holder task before: $(if (Get-HolderTask) { 'installed' } else { 'not insta
 if ($CheckOnly) { exit 0 }
 
 $bcdPristine = @(Get-BcdLines)
+$clock0 = Get-BcdValue $bcdPristine 'useplatformclock'
+if ($null -ne $clock0) { Add-Note "useplatformclock was '$clock0' before this check ran; the check puts that back at the end" }
 $label = 'the check forces the HPET clock so the grid offers the row that removes it'
 $forced = Bcd @('/set', 'useplatformclock', 'yes')
 if ($forced.Code) { Add-Problem "bcdedit /set useplatformclock yes failed: $($forced.Text)" }
@@ -289,8 +291,16 @@ Test-UndoCount 0
 Test-BcdSame $bcd0 'the reset cycle'
 
 $label = 'the check puts the BCD store back as it found it'
-$cleared = Bcd @('/deletevalue', 'useplatformclock')
-if ($cleared.Code) { Add-Problem "bcdedit /deletevalue useplatformclock failed: $($cleared.Text)" }
+if ($null -eq $clock0) {
+    $restored = Bcd @('/deletevalue', 'useplatformclock')
+    if ($restored.Code) { Add-Problem "bcdedit /deletevalue useplatformclock failed: $($restored.Text)" }
+} elseif ($clock0 -match '^(yes|\u0434\u0430|oui|ja|s[i\u00ed]|sim|tak|evet|no|\u043d\u0435\u0442|non|nein|n[a\u00e3]o|nie|hay[\u0131i]r)$') {
+    $token = if ($clock0 -match '^(yes|\u0434\u0430|oui|ja|s[i\u00ed]|sim|tak|evet)$') { 'yes' } else { 'no' }
+    $restored = Bcd @('/set', 'useplatformclock', $token)
+    if ($restored.Code) { Add-Problem "bcdedit /set useplatformclock $token failed: $($restored.Text)" }
+} else {
+    Add-Note "useplatformclock was '$clock0' before this check ran, which bcdedit /set takes no token for, so the check leaves it removed"
+}
 Test-BcdSame $bcdPristine 'the whole check'
 
 Say (@('', "Notes: $($notes.Count)") + $notes + "Problems: $($problems.Count)" + $problems)
